@@ -1,0 +1,19 @@
+{
+  "name": "winc-vue-review",
+  "version": "0.3.2",
+  "private": true,
+  "scripts": {
+    "build": "esbuild server.cjs --bundle --alias:jsonc-parser=jsonc-parser/lib/esm/main.js --platform=node --target=node18 --minify --outfile=vue-review.cjs",
+    "test": "node --test test.cjs"
+  },
+  "dependencies": {
+    "@babel/parser": "7.29.17",
+    "@vue/compiler-dom": "3.5.47",
+    "jsonc-parser": "2.3.1",
+    "vscode-languageserver": "9.0.1",
+    "vscode-languageserver-textdocument": "1.0.16"
+  },
+  "devDependencies": {
+    "esbuild": "0.18.20"
+  }
+}

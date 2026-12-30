@@ -1,0 +1,35 @@
+{
+  "$schema": "https://winc.si/schema/plugin.schema.json",
+  "manifestVersion": 1,
+  "type": "declarative",
+  "id": "karson1992.vue-review",
+  "name": "Vue Review",
+  "description": "Vue 模板与样式高亮，跳转到组件、脚本声明和样式类。需要 Node.js 18 或更高版本。",
+  "version": "0.3.2",
+  "winc": ">=0.4.0",
+  "license": "MIT",
+  "categories": ["languages", "themes"],
+  "platforms": ["windows"],
+  "permissions": [
+    { "kind": "process", "command": "node" }
+  ],
+  "contributes": {
+    "themes": ["vue-review-islands.json"],
+    "settings": [
+      {
+        "key": "serverPath",
+        "title": "Vue Review 服务文件",
+        "type": "file",
+        "default": "~/AppData/Roaming/winc/plugins/karson1992.vue-review/vue-review.cjs"
+      }
+    ],
+    "languageServers": [
+      {
+        "language": "vue",
+        "command": "node",
+        "args": ["${setting:serverPath}", "--stdio"],
+        "rootMarkers": [{ "files": ["package.json", "tsconfig.json", "jsconfig.json"] }]
+      }
+    ]
+  }
+}

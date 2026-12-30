@@ -1,0 +1,69 @@
+{
+  "name": "Vue Review Islands",
+  "base": "winc-slate",
+  "dark": true,
+  "tintedTab": true,
+  "colors": {
+    "frame": "#2E333C",
+    "card": "#252930",
+    "popup": "#2C3038",
+    "text": "#BBBBBB",
+    "textMuted": "#8C8C8C",
+    "textDim": "#666666",
+    "accent": "#7DB2F2",
+    "accentFill": "#4472C2",
+    "selection": "#35496B",
+    "error": "#F08585",
+    "warning": "#E2BD70",
+    "gutter": {
+      "normal": "#575E6B",
+      "current": "#ADB4BF"
+    },
+    "git": {
+      "modified": "#78ABEC",
+      "added": "#66C2A5",
+      "deleted": "#EC8573",
+      "conflict": "#DA9DE2"
+    },
+    "syntax": {
+      "text": "#BCBEC4",
+      "keyword": "#CF8E6D",
+      "type": "#BCBEC4",
+      "string": "#6AAB73",
+      "number": "#2AACB8",
+      "comment": "#7A7E85",
+      "function": "#56A8F5",
+      "decorator": "#B3AE60",
+      "property": "#C77DBB",
+      "interpolation": "#BCBEC4",
+      "variable": "#A9B7C6",
+      "parameter": "#BCBEC4",
+      "constant": "#C77DBB",
+      "namespace": "#2FBAA3",
+      "builtin": "#CF8E6D",
+      "operator": "#BCBEC4",
+      "tag": "#D5B778",
+      "attribute": "#BCBEC4",
+      "escape": "#CF8E6D",
+      "macro": "#B3AE60"
+    },
+    "ansi": {
+      "black": "#343943",
+      "red": "#EE8080",
+      "green": "#93C88F",
+      "yellow": "#DFBF74",
+      "blue": "#76ABEE",
+      "magenta": "#CC96D4",
+      "cyan": "#66CAC6",
+      "white": "#CED3DB",
+      "brightBlack": "#767D8A",
+      "brightRed": "#F6A09E",
+      "brightGreen": "#ABD9A5",
+      "brightYellow": "#ECD08E",
+      "brightBlue": "#97C0F5",
+      "brightMagenta": "#DCAFE2",
+      "brightCyan": "#86DCD8",
+      "brightWhite": "#F0F2F5"
+    }
+  }
+}
