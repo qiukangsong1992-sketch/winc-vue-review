@@ -4,7 +4,7 @@
   "type": "declarative",
   "id": "karson1992.vue-review",
   "name": "Vue Review",
-  "description": "Vue 模板与样式高亮，跳转到组件、脚本声明和样式类。需要 Node.js 18 或更高版本。",
+  "description": "Vue 模板与样式高亮，支持组件、变量和样式类跳转。启用后会替代官方 JavaScript 插件的 Vue 服务，.vue 文件将不再有该服务提供的补全和诊断。需要 Node.js 18 或更高版本。",
   "version": "0.3.3",
   "winc": ">=0.4.0",
   "license": "MIT",
