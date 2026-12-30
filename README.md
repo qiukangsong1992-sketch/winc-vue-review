@@ -1,6 +1,6 @@
 # Vue Review for Winc
 
-为 Windows 版 Winc 提供轻量的 Vue 单文件组件高亮和转到定义。支持模板变量、导入组件、路径别名和当前文件内的样式类。需要 Winc 0.4.0 或更高版本和 Node.js 18 或更高版本。
+为 Windows、macOS 和 Linux 上的 Winc 提供轻量的 Vue 单文件组件高亮和转到定义。支持模板变量、导入组件、路径别名和当前文件内的样式类。需要 Winc 0.4.0 或更高版本和 Node.js 18 或更高版本。
 
 [安装与使用](plugins/vue-review/README.md) · [MIT 许可证](plugins/vue-review/LICENSE) · [第三方许可](plugins/vue-review/THIRD-PARTY-NOTICES.txt)
 

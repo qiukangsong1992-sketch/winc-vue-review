@@ -2,16 +2,26 @@
 
 用于阅读本地 Vue 单文件组件。语言服务提供转到定义、模板和样式高亮，按需解析当前文档。不会启动 TypeScript 项目服务，也不提供补全、诊断或重命名。
 
-## 在 Windows 上安装
+## 安装与启用
 
-需要 Winc 0.4.0 或更高版本和 Node.js 18 或更高版本。插件已包含服务依赖，无需在项目中安装其他包。
+支持 Windows、macOS 和 Linux。需要 Winc 0.4.0 或更高版本，并确保 Winc 能找到 Node.js 18 或更高版本的 `node` 命令。插件已包含服务依赖，无需在项目中安装其他包。
 
-1. 在「设置 → 模块」开启「插件」。进入「设置 → 插件」，搜索并安装 Vue Review，启用时允许启动 `node`。
+1. 在「设置 → 模块」开启「插件」。进入「设置 → 插件 → 添加插件」，选择本地 ZIP，或使用 Git 地址 `https://github.com/qiukangsong1992-sketch/winc-vue-review.git`。启用 Vue Review 时允许启动 `node`。
 2. 如果之前手动配置过 Vue 语言服务，执行「打开全局配置文件」命令。在 `lsp.commands` 下如果有 `"vue": "vue-language-server --stdio"`，先记下原值，再只删除这一个属性，注意相邻逗号。保留 `autoStart` 和其他语言设置。手动指定的命令优先于插件，设为 false 会停用 Vue 服务。
 3. 重新打开本地项目和 Vue 文件，在状态栏检查服务。如果尚未启动，执行「启动语言服务器」。通过「转到定义」测试已导入组件、模板变量和样式类。
 4. 如需切回原来的 Vue 服务，停用 Vue Review，恢复之前的 Vue 命令。其他语言插件可以保留。
 
-插件默认使用 `~/AppData/Roaming/winc/plugins/karson1992.vue-review/vue-review.cjs`。若使用开发目录、便携版或不同的配置目录，请在插件设置中将「Vue Review 服务文件」指向实际的 vue-review.cjs。
+### 服务文件位置
+
+「Vue Review 服务文件」默认设为「自动」。Winc 会按系统选择下列目录中的 `plugins/karson1992.vue-review/vue-review.cjs`。
+
+| 系统 | 默认配置目录 |
+| --- | --- |
+| Windows | `~/AppData/Roaming/winc` |
+| macOS | `~/Library/Application Support/winc` |
+| Linux | `~/.config/winc` |
+
+如果使用便携版、加载开发插件，或自定义了 `APPDATA`、`XDG_CONFIG_HOME`，请在插件设置中打开「Vue Review 服务文件」，选择「浏览」并选中实际安装目录内的 `vue-review.cjs`。
 
 详见 [Winc 插件安装](https://winc.si/zh-cn/manual/plugins/) 和 [语言服务器配置](https://winc.si/zh-cn/manual/formatting-and-language-servers/)。
 

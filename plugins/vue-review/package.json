@@ -1,6 +1,6 @@
 {
   "name": "winc-vue-review",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": true,
   "scripts": {
     "build": "esbuild server.cjs --bundle --alias:jsonc-parser=jsonc-parser/lib/esm/main.js --platform=node --target=node18 --minify --outfile=vue-review.cjs",

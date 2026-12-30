@@ -2,12 +2,15 @@ const assert = require('node:assert/strict')
 const { test } = require('node:test')
 const { spawn } = require('node:child_process')
 const { once } = require('node:events')
+const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
+const manifest = require('./plugin.json')
 
 // 使用实际打包文件，按编辑器的收发顺序验证协议，不依赖全局安装的语言服务。
-function startServer() {
-  const child = spawn(process.execPath, [path.join(__dirname, 'vue-review.cjs'), '--stdio'], {
+function startServer(script = path.join(__dirname, 'vue-review.cjs')) {
+  const child = spawn(process.execPath, [script, '--stdio'], {
     stdio: ['pipe', 'pipe', 'inherit'],
     env: { ...process.env, NODE_PATH: '' }
   })
@@ -65,6 +68,59 @@ function decode(data, types, text) {
   }
   return colors
 }
+
+test('三平台默认路径匹配 Winc 配置目录，并允许手动选择服务文件', () => {
+  const setting = manifest.contributes.settings.find(item => item.key === 'serverPath')
+  const server = manifest.contributes.languageServers.find(item => item.language === 'vue')
+  const suffix = `winc/plugins/${manifest.id}/vue-review.cjs`
+  assert.deepEqual([...manifest.platforms].sort(), ['linux', 'macos', 'windows'])
+  assert.equal(setting.type, 'choice')
+  assert.equal(setting.default ?? '', '')
+  assert.equal(setting.discover.browse, 'file')
+  assert.deepEqual(setting.discover.auto, {
+    windows: `~/AppData/Roaming/${suffix}`,
+    macos: `~/Library/Application Support/${suffix}`,
+    linux: `~/.config/${suffix}`
+  })
+  assert.equal(server.command, 'node')
+  assert.deepEqual(server.args, ['${setting:serverPath}', '--stdio'])
+})
+
+test('从含空格的安装路径启动，并通过 @ 跳转到中文目录', { timeout: 10000 }, async t => {
+  // 用临时目录模拟本机安装位置，避免读取或覆盖用户已安装的插件。
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'Vue Review 测试 '))
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }))
+  const platform = { win32: 'windows', darwin: 'macos', linux: 'linux' }[process.platform]
+  const setting = manifest.contributes.settings.find(item => item.key === 'serverPath')
+  const script = path.join(home, setting.discover.auto[platform].slice(2))
+  fs.mkdirSync(path.dirname(script), { recursive: true })
+  fs.copyFileSync(path.join(__dirname, 'vue-review.cjs'), script)
+
+  // 用已有的打包产物充当导入目标，验证默认 src 别名、目录入口和 URI 编码。
+  const project = path.join(home, '示例项目 #1')
+  const target = path.join(project, 'src', '组件', 'index.cjs')
+  fs.mkdirSync(path.dirname(target), { recursive: true })
+  fs.copyFileSync(path.join(__dirname, 'package.json'), path.join(project, 'package.json'))
+  fs.copyFileSync(script, target)
+
+  const { child, request, send } = startServer(script)
+  t.after(() => child.kill())
+  await request('initialize', { processId: process.pid, rootUri: null, capabilities: {} })
+  send('initialized', {})
+  const uri = pathToFileURL(path.join(project, '首页.vue')).href
+  const text = [
+    '<template><UserCard /></template>',
+    '<script setup>',
+    "import UserCard from '@/组件'",
+    '</script>'
+  ].join('\n')
+  send('textDocument/didOpen', { textDocument: { uri, languageId: 'vue', version: 1, text } })
+  const hit = await request('textDocument/definition', {
+    textDocument: { uri },
+    position: position(text, 'UserCard')
+  })
+  assert.equal(hit.uri, pathToFileURL(target).href)
+})
 
 test('高亮、定义、增量同步和关闭', { timeout: 10000 }, async t => {
   const { child, request, send } = startServer()
