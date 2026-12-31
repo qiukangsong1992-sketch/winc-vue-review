@@ -9,7 +9,7 @@ const tokenTypes = [
   'operator', 'number', 'string', 'comment', 'enumMember', 'label', 'attribute'
 ]
 
-function parseScript(code, jsx = false) {
+function parseScript(code, { jsx = false, tokens = false } = {}) {
   const plugins = ['typescript', 'decorators-legacy']
   if (jsx) plugins.push('jsx')
   try {
@@ -17,7 +17,7 @@ function parseScript(code, jsx = false) {
       sourceType: 'module',
       plugins,
       errorRecovery: true,
-      tokens: true
+      tokens
     })
   } catch (error) {
     // 正在编辑的表达式可能没有闭合，只跳过这一段。
@@ -40,19 +40,6 @@ function bindings(pattern) {
       return pattern.elements.filter(Boolean).flatMap(bindings)
     default:
       return []
-  }
-}
-
-// 只有点到具名导入时才读取目标模块，只查直接导出的变量、函数和类。
-function findExport(text, name, jsx) {
-  const ast = parseScript(text, jsx)
-  if (!ast) return
-  for (const statement of ast.program.body) {
-    if (statement.type !== 'ExportNamedDeclaration' || !statement.declaration) continue
-    const node = statement.declaration
-    const names = node.declarations?.flatMap(item => bindings(item.id)) || [node.id]
-    const id = names.find(item => item?.name === name)
-    if (id) return { start: id.start, end: id.start + name.length }
   }
 }
 
@@ -82,13 +69,17 @@ function analyze(text) {
     const content = block.children[0]?.loc
     if (!content) return
     const lang = block.props.find(prop => prop.name === 'lang')?.value?.content
-    const ast = parseScript(content.source, lang !== 'ts')
+    const ast = parseScript(content.source, { jsx: lang !== 'ts' })
     if (!ast) return
     const base = content.start.offset
+    const setup = block.props.some(prop => prop.name === 'setup')
 
     function declare(id) {
       const start = base + id.start
-      declarations.set(id.name, { start, end: start + id.name.length })
+      const target = { start, end: start + id.name.length }
+      declarations.set(id.name, target)
+      // setup 内声明的同名组件也应优先于全局组件库。
+      if (setup && /^[A-Z]/.test(id.name)) components.set(componentKey(id.name), target)
     }
 
     for (const statement of ast.program.body) {
@@ -98,11 +89,16 @@ function analyze(text) {
       const target = { specifier }
       reference(base + statement.source.start, base + statement.source.end, target)
       for (const item of statement.specifiers) {
-        const imported = { ...target, exported: item.imported?.name }
+        const exported = item.imported?.name ?? item.imported?.value
+        const imported = exported && exported !== 'default' ? { specifier, exported } : target
         declarations.set(item.local.name, imported)
-        // 只接管 import 声明和路径，脚本内其他名字交给 Winc 处理局部作用域。
+        // import { Button as MyButton } 中，原名和别名都指向同一个导出。
+        if (item.imported && item.imported.start !== item.local.start) {
+          reference(base + item.imported.start, base + item.imported.end, imported)
+        }
         reference(base + item.local.start, base + item.local.end, imported)
-        components.set(componentKey(item.local.name), target)
+        // 模板中的别名也保留原始导出名，避免把具名组件误当成整包的默认组件。
+        components.set(componentKey(item.local.name), imported)
       }
     }
 
@@ -127,8 +123,9 @@ function analyze(text) {
         for (const item of object?.properties || []) {
           const key = item.key?.name || item.key?.value
           if (typeof key !== 'string') continue
-          if (name === 'components' && item.value?.name) {
-            components.set(componentKey(key), declarations.get(item.value.name))
+          if (name === 'components') {
+            const registration = { start: base + item.key.start, end: base + item.key.end }
+            components.set(componentKey(key), declarations.get(item.value?.name) || registration)
           } else if (['data', 'computed', 'methods', 'props'].includes(name) && item.key.name) {
             declare(item.key)
           }
@@ -141,7 +138,7 @@ function analyze(text) {
   function expression(loc, scope, event = false, classes) {
     const code = event ? loc.source : '(' + loc.source + ')'
     const base = loc.start.offset - (event ? 0 : 1)
-    const ast = parseScript(code)
+    const ast = parseScript(code, { tokens: true })
     if (!ast) return
     const tokens = ast.tokens
     if (classes) boundClasses(classes, ast.program.body[0]?.expression, text, base)
@@ -212,7 +209,9 @@ function analyze(text) {
 
     // Vue 能识别未显式导入的全局组件。组件名使用命名空间色，原生标签沿用编辑器的标签色。
     if (node.tagType === ElementTypes.COMPONENT || node.tag === 'template') {
-      const target = components.get(componentKey(node.tag))
+      // 这里只记下标签。前缀匹配和依赖查找都推迟到用户请求跳转时。
+      const target = components.get(componentKey(node.tag)) ||
+        (node.tagType === ElementTypes.COMPONENT ? { tag: node.tag } : undefined)
       const opening = node.loc.start.offset + 1
       const closing = node.loc.source.lastIndexOf('</' + node.tag)
       const starts = [opening]
@@ -254,4 +253,4 @@ function analyze(text) {
   return { colors, references }
 }
 
-module.exports = { analyze, tokenTypes, findExport }
+module.exports = { analyze, tokenTypes, parseScript, bindings }

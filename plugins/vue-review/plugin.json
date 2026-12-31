@@ -4,8 +4,8 @@
   "type": "declarative",
   "id": "karson1992.vue-review",
   "name": "Vue Review",
-  "description": "Vue 模板与样式高亮，支持组件、变量和样式类跳转。启用后会替代官方 JavaScript 插件的 Vue 服务，.vue 文件将不再有该服务提供的补全和诊断。需要 Node.js 18 或更高版本。",
-  "version": "0.3.3",
+  "description": "Vue 模板与样式高亮，支持组件、变量、样式类和 npm 包跳转，可按标签前缀定位常用 UI 组件。启用后会替代官方 JavaScript 插件的 Vue 服务，.vue 文件将不再有该服务提供的补全和诊断。需要 Node.js 18 或更高版本。",
+  "version": "0.3.8",
   "winc": ">=0.4.0",
   "license": "MIT",
   "categories": ["languages", "themes"],
@@ -29,13 +29,20 @@
             "linux": "~/.config/winc/plugins/karson1992.vue-review/vue-review.cjs"
           }
         }
+      },
+      {
+        "key": "componentPrefixes",
+        "title": "组件库前缀映射",
+        "description": "填写单行 JSON，可增加或覆盖 a-、van-、el- 规则。例如 {\"qy-\":{\"package\":\"@company/ui\",\"exportPrefix\":\"Qy\"}}。填 {} 恢复内置规则。",
+        "type": "string",
+        "default": "{}"
       }
     ],
     "languageServers": [
       {
         "language": "vue",
         "command": "node",
-        "args": ["${setting:serverPath}", "--stdio"],
+        "args": ["${setting:serverPath}", "--stdio", "--component-prefixes=${setting:componentPrefixes}"],
         "rootMarkers": [{ "files": ["package.json", "tsconfig.json", "jsconfig.json"] }]
       }
     ]

@@ -36,7 +36,65 @@ function matchAlias(specifier, options, directory) {
   return null
 }
 
-// 从当前组件向上找配置。只读取 JSON，不运行项目里的 Vite 或 Webpack 脚本。
+// 只读取静态入口。优先选择适合前端 import 的文件，不载入或执行依赖里的代码。
+function packageEntry(value) {
+  if (typeof value === 'string') return value
+  if (!value || typeof value !== 'object') return
+  const choices = Array.isArray(value)
+    ? value
+    : [value.import, value.browser, value.default, value.require]
+  for (const choice of choices) {
+    const entry = packageEntry(choice)
+    if (entry) return entry
+  }
+}
+
+function findPackageFile(folder, subpath) {
+  const manifest = path.join(folder, 'package.json')
+  const pkg = fs.existsSync(manifest) ? parse(fs.readFileSync(manifest, 'utf8')) : {}
+  const key = subpath ? './' + subpath : '.'
+  let entry = pkg?.exports?.[key]
+  if (!subpath && entry === undefined) entry = pkg?.exports
+
+  const candidates = subpath
+    ? [packageEntry(entry), subpath]
+    : [packageEntry(entry), pkg?.module, pkg?.main, 'index']
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string' || !candidate) continue
+    // 包声明的入口必须留在该包目录内。保留目录联接路径，避免打开同一文件的两个副本。
+    const base = path.resolve(folder, candidate)
+    if (!base.startsWith(folder + path.sep)) continue
+    const file = findSource(base)
+    if (file) return file
+  }
+}
+
+// 先比较安装位置，再按候选顺序选择。子项目里的组件库优先于工作区根目录的同前缀库。
+function findPackageDirectory(directory, names) {
+  while (true) {
+    for (const name of names) {
+      const folder = path.join(directory, 'node_modules', name)
+      if (fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) return { folder, name }
+    }
+    const parent = path.dirname(directory)
+    if (parent === directory) return
+    directory = parent
+  }
+}
+
+function resolvePackage(directory, specifier) {
+  const parts = specifier.split('/')
+  if (parts.some(part => !part || part === '.' || part === '..' || /[\\:\0]/.test(part))) return
+  const scoped = specifier.startsWith('@')
+  if (scoped && (parts[0] === '@' || parts.length < 2)) return
+  const name = parts.slice(0, scoped ? 2 : 1).join('/')
+  const subpath = parts.slice(scoped ? 2 : 1).join('/')
+
+  const installed = findPackageDirectory(directory, [name])
+  if (installed) return findPackageFile(installed.folder, subpath)
+}
+
+// 相对路径和项目别名优先。只有未被项目配置匹配的包名才会查找第三方入口。
 function resolveImport(from, specifier) {
   let directory = path.dirname(from)
   if (specifier.startsWith('./') || specifier.startsWith('../')) {
@@ -57,12 +115,13 @@ function resolveImport(from, specifier) {
 
     if (project) {
       if (specifier.startsWith('@/')) return findSource(path.join(directory, 'src', specifier.slice(2)))
-      return
+      break
     }
     const parent = path.dirname(directory)
-    if (directory === parent) return
+    if (directory === parent) break
     directory = parent
   }
+  return resolvePackage(path.dirname(from), specifier)
 }
 
-module.exports = { resolveImport }
+module.exports = { resolveImport, findPackageDirectory, findPackageFile }

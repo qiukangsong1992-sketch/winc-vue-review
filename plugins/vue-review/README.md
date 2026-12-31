@@ -1,6 +1,6 @@
 # Vue Review for Winc
 
-用于阅读本地 Vue 单文件组件，提供转到定义、模板和样式高亮。按需解析当前文档，不启动 TypeScript 项目服务。
+用于阅读本地 Vue 单文件组件，提供转到定义、模板和样式高亮。可以从模板或导入声明跳到本地组件、公共组件源码和 npm 包中的静态声明。按需解析，不启动 TypeScript 项目服务。
 
 **启用前请注意**，Vue Review 会替代官方 JavaScript 插件的 Vue 语言服务，`.vue` 文件将不再有该服务提供的补全和诊断。Vue Review 也不提供重命名功能。
 
@@ -50,7 +50,7 @@ Vue Review 默认沿用你当前的 Winc 主题。无需切换主题或修改配
 
 样式高亮仅作用于 Vue 文件内的 `<style>` 块。插件复用现有主题颜色，独立样式文件由编辑器处理。
 
-组件名称着色不要求有 import。只有能找到静态导入目标的组件才提供文件跳转。
+组件名称着色不要求有 import。跳转时优先使用当前文件的导入和局部声明，未找到时再匹配组件库前缀。
 
 ## 和 Winc 原生跳转的关系
 
@@ -65,11 +65,61 @@ Winc 0.4.0 会先查询已就绪的语言服务。插件返回位置时使用插
 | `class="label required"` | 两个类名分别跳转到当前组件的 style。优先独立规则，再匹配同一元素上的组合类。多个候选由 Winc 列出。 |
 | `:class="{ active: enabled }"` | active 跳样式，enabled 跳脚本。支持数组、条件表达式和可直接读出的字符串类名。 |
 | `<UserCard>`、`<user-card>`、导入名、导入路径 | 直接打开本地导入文件，支持相对路径、省略常见扩展名和目录下的 index 文件。 |
-| JS 或 TS 具名导入 | 定位到直接导出的变量、函数或类。点击路径本身可打开文件开头。 |
+| 本地 JS 或 TS 具名导入 | 点击原名或别名，可定位直接声明，也能沿静态转导出跳到源文件。点击路径本身仍打开入口文件。 |
 | 顶层声明和常见 Options API 写法 | 可定位脚本顶层变量、函数，以及常见的 data、computed、methods、props 和 components 注册。 |
 
 别名从当前文件向上查找，读到最近一层含 tsconfig.json、jsconfig.json 或 package.json 的目录为止。支持 compilerOptions.baseUrl 与 paths 中的精确匹配和单星号。未匹配时按项目根目录的 src 解析 `@/`。不会执行构建配置，也不会递归读取 extends。
 
+## 跳转到 node_modules
+
+在 Vue 文件中按住 Ctrl 单击（macOS 使用 ⌘ 单击），或使用「转到定义」。下面的包名仅作示例。
+
+| 导入方式 | 可以点击的位置 | 跳转目标 |
+| --- | --- | --- |
+| 公共组件子路径 `import UserCard from 'shared-ui/src/UserCard'` | 模板里的 `<UserCard>`、`<user-card>`，导入名或路径 | 对应的组件文件。省略扩展名时优先查找 `UserCard.vue`，目录下同时有 `index.vue` 和 `index.js` 时优先打开 `index.vue`。 |
+| npm 默认导入 `import Draggable from 'vuedraggable'` | 模板里的 `<Draggable>`，导入名或路径 | 包的入口文件。若发布包只包含编译产物，打开的是构建后的文件。 |
+| npm 具名导入 `import { Button as VanButton } from 'vant'` | `Button`、`VanButton` 和对应的模板标签 | 追踪到组件的导出声明。点击 `'vant'` 仍打开 Vant 的入口文件。 |
+
+插件优先使用项目别名，再从当前文件所在目录向上查找最近的同名依赖。支持 `@scope/package`、目录联接和软链接。包入口按常见的 `exports` 配置、`module`、`main` 和 `index` 文件依次查找。
+
+## 按前缀跳转到 UI 组件
+
+即使当前页面没有导入组件，也可以按住 Ctrl 单击开始或结束标签（macOS 使用 ⌘ 单击）。例如 `<a-empty>` 和 `<AEmpty>` 都会查找 Ant Design Vue 的 `Empty`。
+
+| 组件库 | 默认前缀 | 标签示例 |
+| --- | --- | --- |
+| Ant Design Vue | `a-` | `<a-empty>`、`<a-button>`、`<a-form-model-item>` |
+| Vant | `van-` | `<van-button>`、`<VanCheckboxGroup>` |
+| Element Plus | `el-` | `<el-form-item>`、`<ElButton>` |
+| Element UI | `el-` | `<el-button>`、`<el-option>` |
+
+插件先检查当前文件的导入和局部注册，再查自定义前缀，最后使用内置规则。两个 Element 库共用 `el-`，优先选离当前文件更近的安装目录，同一层优先选 Element Plus。
+
+### 自定义组件库
+
+在 Winc 的「设置 → 插件 → Vue Review → 设置」中找到「组件库前缀映射」。填写单行 JSON，例如将 `<qy-table>` 映射到 `@company/ui` 的 `QyTable`。
+
+```json
+{"qy-":{"package":"@company/ui","exportPrefix":"Qy"}}
+```
+
+- `package` 是已安装的 npm 包名。去掉标签前缀后，插件将剩余单词首字母大写并拼接，最后在前面加上可选的 `exportPrefix`。例如 `qy-user-card` 对应 `QyUserCard`。
+- 自定义前缀用小写字母开头、以短横线结尾。多条自定义规则同时匹配时，较长的前缀优先。
+- 如果项目同时安装了两个 Element 库，可用 `{"el-":{"package":"element-ui"}}` 指定 Element UI。用 `{"a-":false}` 可关闭某个前缀，填 `{}` 恢复内置规则。
+- 修改配置后，若当前会话仍使用旧规则，请重启 Vue 语言服务。
+
+前缀只能推断候选组件库，插件不会读取全局注册脚本或执行项目代码。组件库未安装、没有匹配的声明或仅提供运行时注册时，Winc 可以继续原生查找。
+
+## 具名导入与转导出
+
+- 在 `import { accountApi } from '@/api'` 中点击 `accountApi`，如果入口通过 `export { default as accountApi } from './account'` 汇总接口，插件会继续跳到 `account` 模块的默认导出。
+- 在 `import { Empty } from 'ant-design-vue'` 中点击 `Empty`，如果入口先导入组件再统一导出，插件会沿着导入关系查找组件声明。最终位置由安装版本提供的文件决定。
+- 仅在请求跳转时解析目标模块。入口之后最多跟踪 3 次转导出，每个 JS/TS 文件最大 256 KiB。最多缓存 64 个文件的导出信息，编辑器已同步的未保存内容优先于磁盘文件。
+
+插件不会扫描依赖目录或执行第三方代码。遇到循环、超过限制、无法静态确认目标或缺少文件时，交给 Winc 原生查找。只含 `export *` 的入口不会逐个搜索子模块。
+
 ## 范围和限制
 
-只跟踪静态本地导入。全局注册、自动导入的 UI 库标签、npm 包源码、动态组件和多层转导出不会自动追踪。样式仅查当前组件内写出的类选择器，不展开预处理器拼接、外部样式表和运行时生成的类名。没有完整类型与作用域推断，因此同名变量、插槽解构和复杂成员访问可能无法精确定位。尚未闭合的表达式可能暂时沿用原配色。
+未匹配前缀且没有局部声明的全局组件、动态组件和运行时生成的导出不会自动追踪。具名导出追踪支持静态 ES 模块语法，不推断 CommonJS 赋值，也不模拟构建工具的全部条件与插件规则。组件库版本不同，跳转目标可能是源码或发布包中的构建产物。
+
+样式仅查当前组件内写出的类选择器，不展开预处理器拼接、外部样式表和运行时生成的类名。没有完整类型与作用域推断，因此同名变量、插槽解构和复杂成员访问可能无法精确定位。尚未闭合的表达式可能暂时沿用原配色。
